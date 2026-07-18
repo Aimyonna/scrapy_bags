@@ -18,6 +18,7 @@ env/
 
 # Claude Code local config
 .claude/
+CLAUDE.md
 
 # Environment (contains secrets)
 .env
