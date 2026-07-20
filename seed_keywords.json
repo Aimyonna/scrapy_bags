@@ -1,0 +1,7 @@
+[
+    {"keyword": "书包",   "max_page": 50},
+    {"keyword": "耳机",   "max_page": 50},
+    {"keyword": "电风扇", "max_page": 50},
+    {"keyword": "牛奶",   "max_page": 50},
+    {"keyword": "T恤",    "max_page": 50}
+]
