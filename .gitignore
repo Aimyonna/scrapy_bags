@@ -36,6 +36,9 @@ config.py
 # Project report (internal cluster topology)
 PROJECT_REPORT.md
 
+# TODO / internal planning (contains cluster commands & paths)
+TODO_NEXT.md
+
 # OS
 .DS_Store
 Thumbs.db
