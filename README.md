@@ -100,20 +100,25 @@ WHERE dt = '${hiveconf:dt}'           -- 指定日期（或用 CURRENT_DATE()）
 GROUP BY shop_type;
 
 -- 跨日期价格变化监控（不定时采集，对比上一次采集结果）
-SELECT product_id, name, old_price, new_price, ROUND(new_price - old_price, 2) AS diff,
-       prev_dt AS old_date, dt AS new_date
-FROM (
-    SELECT product_id, name, price AS new_price, dt,
-           LAG(price)  OVER (PARTITION BY product_id ORDER BY dt) AS old_price,
-           LAG(dt)     OVER (PARTITION BY product_id ORDER BY dt) AS prev_dt
-    FROM (
-        -- 每个采集日商品只保留一条（去重：不同关键词可能搜到同一商品）
-        SELECT product_id, name, price, dt,
-               ROW_NUMBER() OVER (PARTITION BY product_id, dt ORDER BY crawl_time DESC) AS rn
-        FROM bags_products_daily
-    ) t
+WITH dedup AS (
+    -- 每个采集日同一商品只保留最新一条（不同关键词可能搜到同一商品）
+    SELECT product_id, name, price, dt,
+           ROW_NUMBER() OVER (PARTITION BY product_id, dt ORDER BY crawl_time DESC) AS rn
+    FROM bags_products_daily
+),
+lagged AS (
+    -- LAG 按 dt 排序找到上一次采集的价格，不关心中间隔了几天
+    SELECT product_id, name, dt,
+           price                                      AS new_price,
+           LAG(price) OVER (PARTITION BY product_id ORDER BY dt) AS old_price,
+           LAG(dt)    OVER (PARTITION BY product_id ORDER BY dt) AS prev_dt
+    FROM dedup
     WHERE rn = 1
-) t2
+)
+SELECT product_id, name, old_price, new_price,
+       ROUND(new_price - old_price, 2) AS diff,
+       prev_dt AS old_date, dt          AS new_date
+FROM lagged
 WHERE old_price IS NOT NULL
   AND ABS(new_price - old_price) > 0.01
 ORDER BY ABS(new_price - old_price) DESC;
