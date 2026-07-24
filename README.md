@@ -94,17 +94,29 @@ crontab -e
 USE bags_db;
 
 -- 自营 vs 第三方价格对比
-SELECT shop_type, COUNT(*), ROUND(AVG(price), 2)
+SELECT shop_type, COUNT(*) AS item_cnt, ROUND(AVG(price), 2) AS avg_price
 FROM bags_products_daily
+WHERE dt = '${hiveconf:dt}'           -- 指定日期（或用 CURRENT_DATE()）
 GROUP BY shop_type;
 
--- 跨日期价格变化监控
-SELECT a.product_id, a.name, a.price AS old_price,
-       b.price AS new_price, b.price - a.price AS diff
-FROM bags_products_daily a
-JOIN bags_products_daily b
-  ON a.product_id = b.product_id AND a.dt < b.dt
-WHERE ABS(b.price - a.price) > 0;
+-- 跨日期价格变化监控（不定时采集，对比上一次采集结果）
+SELECT product_id, name, old_price, new_price, ROUND(new_price - old_price, 2) AS diff,
+       prev_dt AS old_date, dt AS new_date
+FROM (
+    SELECT product_id, name, price AS new_price, dt,
+           LAG(price)  OVER (PARTITION BY product_id ORDER BY dt) AS old_price,
+           LAG(dt)     OVER (PARTITION BY product_id ORDER BY dt) AS prev_dt
+    FROM (
+        -- 每个采集日商品只保留一条（去重：不同关键词可能搜到同一商品）
+        SELECT product_id, name, price, dt,
+               ROW_NUMBER() OVER (PARTITION BY product_id, dt ORDER BY crawl_time DESC) AS rn
+        FROM bags_products_daily
+    ) t
+    WHERE rn = 1
+) t2
+WHERE old_price IS NOT NULL
+  AND ABS(new_price - old_price) > 0.01
+ORDER BY ABS(new_price - old_price) DESC;
 ```
 
 ## 项目文件
