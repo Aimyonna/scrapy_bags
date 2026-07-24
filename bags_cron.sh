@@ -7,9 +7,9 @@
 # Crontab: 0 3 * * * /usr/local/bin/bags_cron.sh >> /tmp/bags_cron.log 2>&1
 # ============================================================
 
-set -euo pipefail
+set -eo pipefail
 
-source /etc/profile
+set +u; source /etc/profile; set -u
 
 PROJECT_DIR="/opt/workspace/scrapy_bags"
 VENV_PYTHON="$PROJECT_DIR/venv/bin/python"
